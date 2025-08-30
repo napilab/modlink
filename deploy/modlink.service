@@ -1,0 +1,51 @@
+[Unit]
+Description=TCP->RTU Modbus Bridge Service
+Documentation=https://gitlab.nnz-ipc.net/pub/modlink
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Main service command
+ExecStart=/usr/bin/modlink --config=/etc/modlink.yaml
+
+# Service management
+Restart=always
+RestartSec=5
+TimeoutStartSec=15
+TimeoutStopSec=15
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+PrivateDevices=false
+
+# Allow access to serial devices (needed for RTU communication)
+SupplementaryGroups=dialout uucp
+
+# Resource limits
+LimitNOFILE=65536
+MemoryMax=20M
+TasksMax=100
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=modlink
+
+[Install]
+WantedBy=multi-user.target

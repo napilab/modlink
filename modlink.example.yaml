@@ -1,0 +1,81 @@
+# RTU Modbus Bridge Configuration File
+# This file contains the configuration for the RTU Modbus Bridge application
+# Command line arguments will override values from this configuration file
+
+# TCP configuration for remote Modbus TCP device polling
+tcp:
+  # IP address of the remote Modbus TCP device to poll
+  remote_ip: "192.168.1.100"
+
+  # TCP port of the remote Modbus TCP device (typically 502)
+  remote_port: 502
+
+  # Modbus unit identifier for TCP requests (1-247)
+  unit_id: 1
+
+  # List of holding register addresses to read from the TCP device
+  # These registers will be polled and their values stored internally
+  registers: [100, 101, 102, 103, 104]
+
+  # How often to poll the TCP device
+  # Valid values: "1s", "5s", "10s", "1m", etc.
+  poll_interval: "5s"
+
+# RTU configuration for local serial Modbus RTU server
+rtu:
+  # Serial port device path
+  # Linux/macOS examples: "/dev/ttyUSB0", "/dev/ttyS0", "/dev/tty.usbserial"
+  # Windows examples: "COM1", "COM2", "COM3"
+  port: "/dev/ttyUSB0"
+
+  # Serial communication speed (baud rate)
+  # Common values: 9600, 19200, 38400, 57600, 115200
+  baudrate: 9600
+
+  # Serial parity setting
+  # Valid values: "N" (None), "E" (Even), "O" (Odd)
+  parity: "N"
+
+  # Number of stop bits
+  # Valid values: 1 or 2
+  stop_bits: 1
+
+  # Modbus unit identifier for this RTU server (1-247)
+  # This is the address that RTU clients will use to communicate with this bridge
+  unit_id: 1
+
+# General server configuration
+server:
+  # List of input register addresses where TCP data will be mapped
+  # Must have the same number of elements as tcp.registers
+  # tcp.registers[0] → targets[0], tcp.registers[1] → targets[1], etc.
+  targets: [0, 1, 2, 3, 4]
+
+  # Total number of registers available in the internal register store
+  # Should be large enough to accommodate all target addresses
+  store_size: 1000
+
+  # Logging level
+  # Valid values: "debug", "info", "warn", "error"
+  log_level: "info"
+# Example configurations:
+#
+# 1. Bridge registers 100-104 from TCP device to RTU registers 0-4:
+#    tcp:
+#      remote_ip: "192.168.1.100"
+#      registers: [100, 101, 102, 103, 104]
+#    server:
+#      targets: [0, 1, 2, 3, 4]
+#
+# 2. Poll every 10 seconds with different serial settings:
+#    tcp:
+#      poll_interval: "10s"
+#    rtu:
+#      baudrate: 19200
+#      parity: "E"
+#
+# 3. Use different Modbus unit IDs:
+#    tcp:
+#      unit_id: 5      # Poll unit 5 on TCP device
+#    rtu:
+#      unit_id: 10     # Present as unit 10 on RTU interface
