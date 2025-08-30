@@ -50,9 +50,11 @@ func run() error {
 	st := store.NewRegisterStore(cfg.Server.StoreSize)
 	lg.Info("Initialized register store", slog.Int("size", cfg.Server.StoreSize))
 
-	// Test data helps verify the bridge is working during initial setup
-	if err := initializeTestData(st, cfg, lg); err != nil {
-		return fmt.Errorf("failed to initialize test data: %w", err)
+	// Initialize test data only in debug mode for development and troubleshooting
+	if cfg.Server.LogLevel == "debug" {
+		if err := initializeTestData(st, cfg, lg); err != nil {
+			return fmt.Errorf("failed to initialize test data: %w", err)
+		}
 	}
 
 	pollInterval, err := time.ParseDuration(cfg.TCP.PollInterval)
@@ -118,8 +120,8 @@ func run() error {
 	return nil
 }
 
-// initializeTestData provides fallback values to verify the bridge is operational
-// during initial testing and development
+// initializeTestData provides fallback values for development and debugging
+// This function should only be called in debug mode to avoid polluting production data
 func initializeTestData(st store.RegisterStore, cfg *config.Config, lg *slog.Logger) error {
 	for i, target := range cfg.Server.Targets {
 		testValue := uint16(1000 + i)
