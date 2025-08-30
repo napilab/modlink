@@ -13,6 +13,8 @@ A high-performance Modbus bridge that polls TCP devices and serves the data via 
 - **Version Information**: Built-in version reporting with build metadata
 - **Professional Architecture**: Clean interfaces, proper error handling, and comprehensive validation
 - **Test Data Initialization**: Automatic test data population for initial verification
+- **Cross-Platform Support**: Pre-built binaries for Linux, Windows, and macOS (AMD64/ARM64)
+- **Systemd Integration**: Service file included for Linux deployment
 
 ## Installation
 
@@ -25,22 +27,36 @@ A high-performance Modbus bridge that polls TCP devices and serves the data via 
 ### From Source
 
 ```bash
-git clone <repository-url>
+git clone https://gitlab.nnz-ipc.net/pub/modlink.git
 cd modlink
 go build -o modlink
 ```
+
+### Pre-built Binaries
+
+Download the latest release from the releases page and extract the appropriate binary for your platform:
+
+- Linux (AMD64/ARM64)
+- Windows (AMD64/ARM64)
+- macOS (AMD64/ARM64)
 
 ### Using Makefile
 
 ```bash
 # Development build with debug symbols
-make debug
+make dev
 
-# Optimized release build
+# Run tests
+make test
+
+# Run tests with coverage
+make test-coverage
+
+# Build release binaries for all platforms
 make release
 
-# Cross-compilation for multiple platforms
-make cross
+# Create distribution archives
+make archive
 ```
 
 ### Build with Version Information
@@ -60,6 +76,13 @@ go build -ldflags="-X 'gitlab.nnz-ipc.net/pub/modlink/version.version=v1.0.0' \
 ```bash
 # Show version information
 ./modlink -version
+
+# Output example:
+# RTU Modbus Bridge v0.1.0
+# Commit: 6e2ecc4
+# Built: 2024-08-30T15:23:45Z
+# Go version: go1.25
+# Platform: darwin/arm64
 ```
 
 ### Configuration Methods
@@ -233,7 +256,26 @@ TCP Device → TCP Client → Poller → Register Store → RTU Server → Seria
 - **github.com/goburrow/modbus**: Modbus protocol implementation
 - **go.bug.st/serial**: Cross-platform serial port communication
 - **gopkg.in/yaml.v3**: YAML configuration parsing
-- **Go 1.25+**: Standard library features including slog
+- **Go 1.25**: Standard library features including slog
+
+## Deployment
+
+### Production Deployment
+
+For production environments, use the provided systemd service configuration:
+
+```bash
+# Copy binary to system location
+sudo cp modlink /usr/bin/modlink
+
+# Copy and configure service file
+sudo cp deploy/modlink.service /usr/lib/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable modlink
+sudo systemctl start modlink
+```
+
+See the [deployment guide](deploy/README.md) for detailed instructions.
 
 ## Error Handling
 
@@ -265,10 +307,12 @@ The application uses structured logging with configurable levels using Go's slog
 ### Log Output Examples
 
 ```text
-2024/08/28 16:23:45 INFO Starting RTU Modbus Bridge tcp_ip=192.168.1.100 tcp_port=502 rtu_port=/dev/ttyUSB0
-2024/08/28 16:23:45 INFO Initialized register store size=1000
-2024/08/28 16:23:45 INFO RTU Modbus Bridge started successfully
-2024/08/28 16:23:45 DEBUG Initialized test data in registers targets=[0,1,2] count=3
+2024/08/30 16:23:45 INFO Starting RTU Modbus Bridge tcp_ip=192.168.1.100 tcp_port=502 rtu_port=/dev/ttyUSB0 rtu_baudrate=9600 poll_interval=5s
+2024/08/30 16:23:45 INFO Initialized register store size=1000
+2024/08/30 16:23:45 INFO Initialized test data in registers targets=[0,1,2] count=3
+2024/08/30 16:23:45 INFO Starting RTU server on port=/dev/ttyUSB0
+2024/08/30 16:23:45 INFO Starting TCP poller interval=5s
+2024/08/30 16:23:45 INFO RTU Modbus Bridge started successfully
 ```
 
 ## Troubleshooting
@@ -335,7 +379,13 @@ modlink/
 ├── go.mod                     # Go module definition
 ├── go.sum                     # Go module dependencies
 ├── Makefile                   # Build automation
-├── modlink.example.yaml        # Example configuration file
+├── modlink.example.yaml       # Example configuration file
+├── .gitlab-ci.yml             # GitLab CI/CD pipeline
+├── bin/                       # Compiled binaries (created by build)
+├── coverage/                  # Test coverage reports
+├── deploy/                    # Deployment configurations
+│   ├── modlink.service        # Systemd service file
+│   └── README.md              # Deployment guide
 ├── internal/
 │   ├── config/               # Configuration parsing and validation
 │   ├── logger/               # Structured logging setup
@@ -351,31 +401,25 @@ modlink/
 
 ```bash
 # Development build with debug symbols
-make debug
-
-# Production build with optimizations
-make release
+make dev
 
 # Run tests
 make test
-
-# Run tests with race detection
-make test-race
 
 # Run tests with coverage
 make test-coverage
 
 # View coverage report in browser
-make coverage-html
+open coverage/coverage.html
 
-# Lint code
-make lint
+# Build release binaries for all platforms
+make release
 
-# Format code
-make fmt
+# Create distribution archives
+make archive
 
-# Cross-compilation for multiple platforms
-make cross
+# Clean build artifacts
+make clean
 ```
 
 ### External Dependencies
@@ -392,5 +436,24 @@ Version information is embedded during build using ldflags:
 
 ```bash
 # Manual build with version info
-go build -ldflags="-X 'gitlab.nnz-ipc.net/pub/modlink/version.version=v1.0.0'" -o modlink
+go build -ldflags="-X 'gitlab.nnz-ipc.net/pub/modlink/version.version=v1.0.0' \
+                   -X 'gitlab.nnz-ipc.net/pub/modlink/version.commit=$(git rev-parse --short HEAD)' \
+                   -X 'gitlab.nnz-ipc.net/pub/modlink/version.date=$(date -u +%Y-%m-%dT%H:%M:%SZ)'" \
+         -o modlink .
 ```
+
+### CI/CD Pipeline
+
+The project includes a GitLab CI/CD pipeline (`.gitlab-ci.yml`) that:
+
+- Runs tests with coverage reporting
+- Builds binaries for multiple platforms
+- Creates distribution archives
+- Generates test coverage reports (HTML, XML, JUnit)
+- Stores artifacts for download
+
+## Repository Information
+
+- **Module Path**: `gitlab.nnz-ipc.net/pub/modlink`
+- **License**: See [LICENSE](LICENSE) file
+- **Current Version**: Check latest git tags or run `./modlink -version`
