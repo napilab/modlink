@@ -6,7 +6,8 @@ DATE     := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 # Build flags
 LDFLAGS := -X 'gitlab.nnz-ipc.net/pub/modlink/version.version=$(VERSION)' \
            -X 'gitlab.nnz-ipc.net/pub/modlink/version.commit=$(COMMIT)' \
-           -X 'gitlab.nnz-ipc.net/pub/modlink/version.date=$(DATE)'
+           -X 'gitlab.nnz-ipc.net/pub/modlink/version.date=$(DATE)' \
+           -X 'gitlab.nnz-ipc.net/pub/modlink/version.buildMode=development'
 
 # Go build settings
 CGO_ENABLED ?= 0
@@ -17,7 +18,11 @@ GOARCH ?= $(shell go env GOARCH)
 BIN_DIR := bin
 GOFILES := .
 EXT ?=
-LDFLAGS_RELEASE := $(LDFLAGS) -s -w
+LDFLAGS_RELEASE := -X 'gitlab.nnz-ipc.net/pub/modlink/version.version=$(VERSION)' \
+                   -X 'gitlab.nnz-ipc.net/pub/modlink/version.commit=$(COMMIT)' \
+                   -X 'gitlab.nnz-ipc.net/pub/modlink/version.date=$(DATE)' \
+                   -X 'gitlab.nnz-ipc.net/pub/modlink/version.buildMode=release' \
+                   -s -w
 
 .PHONY: dev test test-coverage release xgo archive clean help
 
