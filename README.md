@@ -246,6 +246,31 @@ TCP Device → TCP Client → Poller → Register Store → RTU Server → Seria
 
 ### Register Mapping
 
+The bridge performs 1:1 mapping between TCP holding registers and RTU input/holding registers:
+
+```text
+TCP Device (Remote)          modlink Bridge          RTU Client (Local)
+┌─────────────────┐         ┌─────────────────┐     ┌─────────────────┐
+│ Holding Regs    │  TCP    │ Internal Store  │ RTU │ Input/Holding   │
+│                 │ ──────→ │                 │ ──→ │ Registers       │
+│ Reg 100: 1234   │ Poll    │ Store[0]: 1234  │ FC  │ Reg 0: 1234     │
+│ Reg 101: 5678   │ 5s      │ Store[1]: 5678  │ 03  │ Reg 1: 5678     │
+│ Reg 102: 9012   │         │ Store[2]: 9012  │ 04  │ Reg 2: 9012     │
+│ ...             │         │ ...             │     │ ...             │
+└─────────────────┘         └─────────────────┘     └─────────────────┘
+
+Configuration Example:
+tcp_registers: [100, 101, 102]  ──┐
+                                  ├── 1:1 mapping
+targets:       [0,   1,   2  ]  ──┘
+
+Function Codes:
+• FC 03 (Read Holding Registers) → Returns same data as input registers
+• FC 04 (Read Input Registers)   → Returns mapped TCP data
+```
+
+Key Points:
+
 - TCP holding registers are mapped 1:1 to RTU input registers (function code 04)
 - RTU holding registers (function code 03) serve the same data as input registers
 - Register addresses are zero-based internally but follow Modbus addressing conventions
