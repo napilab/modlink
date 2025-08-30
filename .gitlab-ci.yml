@@ -53,12 +53,12 @@ test:coverage:
   coverage: '/total:\s+\(statements\)\s+\d+\.\d+%/'
   artifacts:
     paths:
-      - coverage.html
+      - coverage/coverage.html
     reports:
       coverage_report:
         coverage_format: cobertura
-        path: coverage.xml
-      junit: junit.xml
+        path: coverage/coverage.xml
+      junit: coverage/junit.xml
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

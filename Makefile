@@ -50,30 +50,31 @@ test:
 
 test-coverage:
 	@echo "Running tests with coverage..."
-	go test -v -coverprofile=coverage.txt -covermode=count ./... | tee test-coverage.out
-	@if [ -f coverage.txt ]; then \
+	@mkdir -p coverage
+	go test -v -coverprofile=coverage/coverage.txt -covermode=count ./... | tee coverage/test-coverage.out
+	@if [ -f coverage/coverage.txt ]; then \
 		echo "Coverage summary:"; \
-		go tool cover -func=coverage.txt; \
+		go tool cover -func=coverage/coverage.txt; \
 		echo "Generating Cobertura coverage report..."; \
 		GOBIN_PATH=$$(go env GOPATH)/bin; \
 		if [ -x "$$GOBIN_PATH/gocover-cobertura" ]; then \
-			$$GOBIN_PATH/gocover-cobertura < coverage.txt > coverage.xml; \
-			echo "Cobertura coverage report generated: coverage.xml"; \
+			$$GOBIN_PATH/gocover-cobertura < coverage/coverage.txt > coverage/coverage.xml; \
+			echo "Cobertura coverage report generated: coverage/coverage.xml"; \
 		else \
 			echo "Installing gocover-cobertura..."; \
 			go install github.com/boumenot/gocover-cobertura@latest; \
-			$$GOBIN_PATH/gocover-cobertura < coverage.txt > coverage.xml; \
-			echo "Cobertura coverage report generated: coverage.xml"; \
+			$$GOBIN_PATH/gocover-cobertura < coverage/coverage.txt > coverage/coverage.xml; \
+			echo "Cobertura coverage report generated: coverage/coverage.xml"; \
 		fi; \
 		echo "Generating HTML coverage report..."; \
-		go tool cover -html=coverage.txt -o coverage.html; \
-		echo "HTML coverage report generated: coverage.html"; \
+		go tool cover -html=coverage/coverage.txt -o coverage/coverage.html; \
+		echo "HTML coverage report generated: coverage/coverage.html"; \
 		if ! which go-junit-report >/dev/null 2>&1; then \
 			echo "Installing go-junit-report..."; \
 			go install github.com/jstemmer/go-junit-report/v2@latest; \
 		fi; \
-		cat test-coverage.out | $$(go env GOPATH)/bin/go-junit-report > junit.xml; \
-		echo "JUnit report generated: junit.xml"; \
+		cat coverage/test-coverage.out | $$(go env GOPATH)/bin/go-junit-report > coverage/junit.xml; \
+		echo "JUnit report generated: coverage/junit.xml"; \
 	fi
 
 # JUnit report generation
@@ -121,8 +122,5 @@ clean:
 	@echo "Cleaning build artifacts..."
 	rm -f $(APP_NAME)
 	rm -rf $(BIN_DIR)
-	rm -f coverage.txt
-	rm -f coverage.xml
-	rm -f coverage.html
-	rm -f junit.xml
+	rm -rf coverage
 	rm -f *.tar.gz *.zip
