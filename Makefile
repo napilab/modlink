@@ -24,7 +24,7 @@ LDFLAGS_RELEASE := -X 'gitlab.nnz-ipc.net/pub/modlink/version.version=$(VERSION)
                    -X 'gitlab.nnz-ipc.net/pub/modlink/version.buildMode=release' \
                    -s -w
 
-.PHONY: dev test test-coverage release xgo archive clean help
+.PHONY: dev test test-coverage release xgo archive clean install uninstall help
 
 # Default target
 help:
@@ -38,6 +38,8 @@ help:
 	@echo "  test-coverage - Run tests with coverage"
 	@echo "  release       - Build release binary for all platforms"
 	@echo "  archive       - Create archives for all platforms"
+	@echo "  install       - Install binary and config (Linux/macOS only)"
+	@echo "  uninstall     - Remove installed files"
 	@echo "  clean         - Clean build artifacts"
 	@echo "  help          - Show this help"
 
@@ -129,3 +131,75 @@ clean:
 	rm -rf $(BIN_DIR)
 	rm -rf coverage
 	rm -f *.tar.gz *.zip
+
+install:
+	@echo "Installing $(APP_NAME)..."
+	@# Check if running on supported platform
+	@if [ "$(GOOS)" != "linux" ] && [ "$(GOOS)" != "darwin" ]; then \
+		echo "Error: Installation is only supported on Linux and macOS platforms"; \
+		echo "Current platform: $(GOOS)/$(GOARCH)"; \
+		exit 1; \
+	fi
+	@# Check if binary exists
+	@if [ ! -f "$(BIN_DIR)/$(GOOS)-$(GOARCH)/$(APP_NAME)" ]; then \
+		echo "Error: Binary not found at $(BIN_DIR)/$(GOOS)-$(GOARCH)/$(APP_NAME)"; \
+		echo "Please run 'make release' first to build the binary"; \
+		exit 1; \
+	fi
+	@# Install binary
+	@echo "Installing binary..."
+	@sudo cp $(BIN_DIR)/$(GOOS)-$(GOARCH)/$(APP_NAME) /usr/bin/$(APP_NAME)
+	@sudo chmod +x /usr/bin/$(APP_NAME)
+	@# Install configuration file (only if it doesn't exist)
+	@if [ ! -f "/etc/modlink.yaml" ]; then \
+		echo "Installing configuration file..."; \
+		sudo cp modlink.example.yaml /etc/modlink.yaml; \
+		sudo chmod 644 /etc/modlink.yaml; \
+	else \
+		echo "Configuration file /etc/modlink.yaml already exists, skipping..."; \
+	fi
+	@# Install systemd service (Linux only)
+	@if [ "$(GOOS)" = "linux" ]; then \
+		if [ -d "/etc/systemd/system" ]; then \
+			echo "Installing systemd service..."; \
+			sudo cp deploy/modlink.service /etc/systemd/system/modlink.service; \
+			sudo chmod 644 /etc/systemd/system/modlink.service; \
+			sudo systemctl daemon-reload; \
+			echo "Systemd service installed. You can enable and start it with:"; \
+		else \
+			echo "Warning: systemd not detected, skipping service installation"; \
+		fi; \
+	else \
+		echo "Systemd service installation skipped on $(GOOS)"; \
+	fi
+	@echo "$(APP_NAME) successfully installed!"
+	@echo "Binary location: /usr/bin/$(APP_NAME)"
+	@echo "Config location: /etc/modlink.yaml"
+
+uninstall:
+	@echo "Uninstalling $(APP_NAME)..."
+	@# Check if running on supported platform
+	@if [ "$(GOOS)" != "linux" ] && [ "$(GOOS)" != "darwin" ]; then \
+		echo "Error: Uninstallation is only supported on Linux and macOS platforms"; \
+		echo "Current platform: $(GOOS)/$(GOARCH)"; \
+		exit 1; \
+	fi
+	@# Stop and disable systemd service (Linux only)
+	@if [ "$(GOOS)" = "linux" ] && [ -f "/etc/systemd/system/modlink.service" ]; then \
+		echo "Stopping and disabling systemd service..."; \
+		sudo systemctl stop modlink 2>/dev/null || true; \
+		sudo systemctl disable modlink 2>/dev/null || true; \
+		sudo rm -f /etc/systemd/system/modlink.service; \
+		sudo systemctl daemon-reload; \
+	fi
+	@# Remove binary
+	@if [ -f "/usr/bin/$(APP_NAME)" ]; then \
+		echo "Removing binary..."; \
+		sudo rm -f /usr/bin/$(APP_NAME); \
+	fi
+	@# Ask about config file removal
+	@if [ -f "/etc/modlink.yaml" ]; then \
+		echo "Configuration file /etc/modlink.yaml still exists."; \
+		echo "Remove manually if no longer needed: sudo rm /etc/modlink.yaml"; \
+	fi
+	@echo "$(APP_NAME) uninstalled successfully!"
