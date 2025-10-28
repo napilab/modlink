@@ -204,7 +204,7 @@ job-builddeb:
     - |
       . ${PATH2SCRIPTS}/prepare.sh
       . mkdebian.sh
-      tar cfz ../${CI_PROJECT_NAME}_${VERSION}.orig.tar.gz --exclude ${SRCPATH}/debian --exclude ${SRCPATH}/.git ${SRCPATH}
+      tar cfz ../${CI_PROJECT_NAME}_${VERSION}.orig.tar.gz --exclude debian --exclude .git .
       dpkg-source -b . && pbuilder build --buildresult artifacts-${CODENAME} ../*.dsc
   artifacts:
     paths:
