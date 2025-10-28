@@ -194,6 +194,7 @@ job-builddeb:
     - arm64
   needs:
     - job: job-build
+      parallel: !reference [.parallel_matrix]
   when: on_success
   script:
     - |
