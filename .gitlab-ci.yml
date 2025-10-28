@@ -5,16 +5,6 @@ variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.cache/go"
   GOMODCACHE: "$CI_PROJECT_DIR/.cache/go/mod"
-  ARCH: arm64
-  TOPLEVEL: 0
-  PATCHLEVEL: 1
-  SUBLEVEL: 0
-  EXTRAVERSION:
-  SUFFIX: napi
-  CURL: "curl --silent"
-  URLBASE: https://deb.debian.org/debian
-  URLNAPI: http://192.168.16.15:8080
-  PATH2SCRIPTS: scripts
 
 include:
   project: pub/napilinux/service-tools
@@ -33,6 +23,19 @@ stages:
 .parallel_matrix:
   matrix:
     - CODENAME: ["trixie"]
+
+.variables: &variables
+  variables:
+    ARCH: arm64
+    TOPLEVEL: 0
+    PATCHLEVEL: 1
+    SUBLEVEL: 0
+    EXTRAVERSION:
+    SUFFIX: napi
+    CURL: "curl --silent"
+    URLBASE: https://deb.debian.org/debian
+    URLNAPI: http://192.168.16.15:8080
+    PATH2SCRIPTS: scripts
 
 .go-cache: &go-cache
   cache:
@@ -196,6 +199,7 @@ job-builddeb:
     - job: job-build
       parallel: !reference [.parallel_matrix]
   when: on_success
+  <<: *variables
   script:
     - |
       . ${PATH2SCRIPTS}/prepare.sh
@@ -223,4 +227,5 @@ job-publishing:
   needs:
     - job: job-builddeb
       parallel: !reference [.parallel_matrix]
+  <<: *variables
   script: . ${PATH2SCRIPTS}/aapi.sh artifacts-${CODENAME}
