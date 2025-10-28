@@ -114,3 +114,5 @@ modlink
 coverage
 coverage.*
 junit.xml
+
+*.sublime-*

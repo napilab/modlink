@@ -5,11 +5,34 @@ variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.cache/go"
   GOMODCACHE: "$CI_PROJECT_DIR/.cache/go/mod"
+  ARCH: arm64
+  TOPLEVEL: 0
+  PATCHLEVEL: 1
+  SUBLEVEL: 0
+  EXTRAVERSION:
+  SUFFIX: napi
+  CURL: "curl --silent"
+  URLBASE: https://deb.debian.org/debian
+  URLNAPI: http://192.168.16.15:8080
+  PATH2SCRIPTS: scripts
+
+include:
+  project: pub/napilinux/service-tools
+  file: /templates/.default-before-script.yml
 
 stages:
   - test
   - build
   - release
+  - builddeb
+  - publishing
+
+# ==========================================================
+# ======================== TEMPLATE ========================
+# ==========================================================
+.parallel_matrix:
+  matrix:
+    - CODENAME: ["trixie"]
 
 .go-cache: &go-cache
   cache:
@@ -34,6 +57,9 @@ stages:
     - export PATH=$GOPATH/bin:$(go env GOPATH)/bin:$PATH
     - go version
 
+# ==========================================================
+# ========================= TEST ===========================
+# ==========================================================
 test:
   <<: *go-base
   stage: test
@@ -45,6 +71,9 @@ test:
           - "**/*.go"
           - "go.mod"
 
+# ==========================================================
+# ===================== TEST COVERAGE ======================
+# ==========================================================
 test:coverage:
   <<: *go-base
   stage: test
@@ -64,6 +93,9 @@ test:coverage:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_TAG
 
+# ==========================================================
+# ========================= BUILD ==========================
+# ==========================================================
 build:
   <<: *go-base
   stage: build
@@ -79,6 +111,9 @@ build:
   rules:
     - if: $CI_COMMIT_TAG
 
+# ==========================================================
+# ======================== RELEASE =========================
+# ==========================================================
 release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
@@ -88,6 +123,7 @@ release:
   needs:
     - job: build
       artifacts: true
+  before_script: []
   script:
     - echo "Creating release $CI_COMMIT_TAG"
   release:
@@ -116,3 +152,74 @@ release:
           link_type: "package"
   rules:
     - if: $CI_COMMIT_TAG
+
+# ==========================================================
+# ========================= ONEPIF =========================
+# ==========================================================
+# ====================== BUILD ARM64 =======================
+# ==========================================================
+job-build:
+  stage: build
+  parallel: !reference [.parallel_matrix]
+  image: golang:${GO_VERSION}-${CODENAME}
+  tags:
+    - docker
+    - arm64
+  rules:
+    - if: $CI_COMMIT_TAG
+  before_script: []
+  script:
+    - |
+      VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo "dev")
+      COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+      DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+      LDFLAGS_RELEASE="-X \"gitlab.nnz-ipc.net/pub/modlink/version.version=${VERSION}\" -X \"gitlab.nnz-ipc.net/pub/modlink/version.commit=${COMMIT}\" -X \"gitlab.nnz-ipc.net/pub/modlink/version.date=${DATE}\" -X \"gitlab.nnz-ipc.net/pub/modlink/version.buildMode=release\" -s -w"
+      CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="${LDFLAGS_RELEASE}" -o build/${CI_PROJECT_NAME} .
+  artifacts:
+    paths:
+      - build/
+    expire_in: 12 hours
+
+# ==========================================================
+# ======================= BUILD DEB ========================
+# ==========================================================
+job-builddeb:
+  stage: builddeb
+  parallel: !reference [.parallel_matrix]
+  image:
+    name: debian:${CODENAME}
+    pull_policy: always
+  tags:
+    - docker
+    - arm64
+  needs:
+    - job: job-build
+  when: on_success
+  script:
+    - |
+      . ${PATH2SCRIPTS}/prepare.sh
+      . mkdebian.sh
+      tar cfz ../${CI_PROJECT_NAME}_${VERSION}.orig.tar.gz --exclude ${SRCPATH}/debian --exclude ${SRCPATH}/.git ${SRCPATH}
+      dpkg-source -b . && pbuilder build --buildresult artifacts-${CODENAME} ../*.dsc
+  artifacts:
+    paths:
+      - artifacts-${CODENAME}
+    expire_in: 12 hours
+
+# ==========================================================
+# ====================== PUBLISH ===========================
+# ==========================================================
+job-publishing:
+  stage: publishing
+  parallel: !reference [.parallel_matrix]
+  image:
+    name: debian:${CODENAME}
+    pull_policy: always
+  tags:
+    - docker
+    - arm64
+  when: on_success
+  needs:
+    - job: job-builddeb
+      parallel: !reference [.parallel_matrix]
+  script: . ${PATH2SCRIPTS}/aapi.sh artifacts-${CODENAME}
