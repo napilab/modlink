@@ -5,17 +5,23 @@ variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.cache/go"
   GOMODCACHE: "$CI_PROJECT_DIR/.cache/go/mod"
-
-include:
-  project: pub/napilinux/service-tools
-  file: /templates/.default-before-script.yml
+  ARCH: arm64
+  TOPLEVEL: 0
+  PATCHLEVEL: 1
+  SUBLEVEL: 0
+  EXTRAVERSION:
+  SUFFIX: napi
+  SRCPATH: .
+  CURL: "curl --silent"
+  REPODEB: https://deb.debian.org/debian
+  REPONAPI: http://192.168.16.15:8080
 
 stages:
   - test
   - build
   - release
   - builddeb
-  - publishing
+  - publish
 
 # ==========================================================
 # ======================== TEMPLATE ========================
@@ -23,19 +29,6 @@ stages:
 .parallel_matrix:
   matrix:
     - CODENAME: ["trixie"]
-
-.variables: &variables
-  variables:
-    ARCH: arm64
-    TOPLEVEL: 0
-    PATCHLEVEL: 1
-    SUBLEVEL: 0
-    EXTRAVERSION:
-    SUFFIX: napi
-    CURL: "curl --silent"
-    URLBASE: https://deb.debian.org/debian
-    URLNAPI: http://192.168.16.15:8080
-    PATH2SCRIPTS: scripts
 
 .go-cache: &go-cache
   cache:
@@ -168,8 +161,11 @@ job-build:
   tags:
     - docker
     - arm64
-  when: manual
-  allow_failure: false
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - test:coverage
+  when: on_success
   before_script: []
   script:
     - |
@@ -186,26 +182,27 @@ job-build:
 # ==========================================================
 # ======================= BUILD DEB ========================
 # ==========================================================
-job-builddeb:
+job-build-deb:
   stage: builddeb
   parallel: !reference [.parallel_matrix]
   image:
-    name: debian:${CODENAME}
+    name: ${HARBOR_HOST}/${HARBOR_PROJECT}/ppbuilder-${CODENAME}
     pull_policy: always
   tags:
     - docker
     - arm64
+  rules:
+    - if: $CI_COMMIT_TAG
   needs:
     - job: job-build
       parallel: !reference [.parallel_matrix]
   when: on_success
-  <<: *variables
   script:
     - |
-      . ${PATH2SCRIPTS}/prepare.sh
-      . mkdebian.sh
-      tar cfz ../${CI_PROJECT_NAME}_${VERSION}.orig.tar.gz --exclude debian --exclude .git .
-      dpkg-source -b . && pbuilder build --buildresult artifacts-${CODENAME} ../*.dsc
+      . mkdebian.sh ${SRCPATH}
+      tar cfz ../${CI_PROJECT_NAME}_${VERSION}.orig.tar.gz --exclude ${SRCPATH}/debian ${SRCPATH}
+      pbuilder update
+      dpkg-source -b ${SRCPATH} && pbuilder build --buildresult artifacts-${CODENAME} ../*.dsc
   artifacts:
     paths:
       - artifacts-${CODENAME}
@@ -215,17 +212,21 @@ job-builddeb:
 # ====================== PUBLISH ===========================
 # ==========================================================
 job-publishing:
-  stage: publishing
+  stage: publish
   parallel: !reference [.parallel_matrix]
   image:
-    name: debian:${CODENAME}
+    name: ${HARBOR_HOST}/${HARBOR_PROJECT}/aapi
     pull_policy: always
   tags:
     - docker
     - arm64
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: job-build-deb
+      parallel: !reference [.parallel_matrix]
   when: on_success
   needs:
-    - job: job-builddeb
+    - job: job-build-deb
       parallel: !reference [.parallel_matrix]
-  <<: *variables
-  script: . ${PATH2SCRIPTS}/aapi.sh artifacts-${CODENAME}
+  script: /usr/local/bin/aapi.sh artifacts-${CODENAME}
