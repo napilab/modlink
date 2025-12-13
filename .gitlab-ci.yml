@@ -14,7 +14,6 @@ variables:
   SRCPATH: .
   CURL: "curl --silent"
   REPODEB: https://deb.debian.org/debian
-  REPONAPI: http://192.168.16.15:8080
   HARBOR_HOST: registry.napilab.net
   HARBOR_PROJECT: napi
 
