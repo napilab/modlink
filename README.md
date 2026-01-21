@@ -167,6 +167,23 @@ Run with YAML configuration:
   -log-level=debug
 ```
 
+#### Test Mode Example
+
+```bash
+# Test mode: generate random values (1-99) in first 10 registers without TCP
+./modlink \
+  -test-targets=10 \
+  -rtu-port=/dev/ttyUSB0 \
+  -log-level=debug
+
+# Test with custom baudrate and more registers
+./modlink \
+  -test-targets=50 \
+  -rtu-port=/dev/ttyS0 \
+  -rtu-baudrate=115200 \
+  -log-level=info
+```
+
 #### Help and Version Information
 
 ```bash
@@ -209,9 +226,12 @@ Run with YAML configuration:
 
 | Parameter | Description | Default | Example |
 |-----------|-------------|---------|---------|
-| `-targets` | Target register addresses for TCP data | Required | `0,1,2,3` |
+| `-targets` | Target register addresses for TCP data | Required* | `0,1,2,3` |
 | `-store-size` | Total number of registers in internal store | `1000` | `2000` |
 | `-log-level` | Logging verbosity level | `info` | `debug`, `info`, `warn`, `error` |
+| `-test-targets` | Enable test mode: generate random values (1-99) in N registers | `0` (disabled) | `10`, `20`, `50` |
+
+*Not required when using test mode (`-test-targets`)
 
 ### Other Options
 

@@ -41,6 +41,8 @@ type ServerConfig struct {
 	// StoreSize must accommodate the highest target register address
 	StoreSize int    `json:"store_size" yaml:"store_size"`
 	LogLevel  string `json:"log_level" yaml:"log_level"`
+	// TestTargets enables test mode with N registers generating random values (1-99)
+	TestTargets int `json:"test_targets" yaml:"test_targets"`
 }
 
 func LoadFromYAML(filename string) (*Config, error) {
@@ -82,9 +84,10 @@ func Parse() (*Config, error) {
 		rtuStop   = flag.Int("rtu-stopbits", 1, "Serial stop bits (1 or 2)")
 		rtuUnit   = flag.Int("rtu-unit", 1, "Modbus unit ID for RTU server (1-247)")
 
-		targets   = flag.String("targets", "", "Comma-separated list of input register addresses where TCP data will be stored")
-		storeSize = flag.Int("store-size", 1000, "Total number of registers in internal store")
-		logLevel  = flag.String("log-level", "info", "Log level: 'debug', 'info', 'warn', 'error'")
+		targets     = flag.String("targets", "", "Comma-separated list of input register addresses where TCP data will be stored")
+		storeSize   = flag.Int("store-size", 1000, "Total number of registers in internal store")
+		logLevel    = flag.String("log-level", "info", "Log level: 'debug', 'info', 'warn', 'error'")
+		testTargets = flag.Int("test-targets", 0, "Enable test mode: generate random values (1-99) in first N registers (0 disables)")
 	)
 
 	flag.Usage = func() {
@@ -201,23 +204,34 @@ func Parse() (*Config, error) {
 	if flag.Lookup("log-level").Value.String() != "info" {
 		cfg.Server.LogLevel = *logLevel
 	}
+	if flag.Lookup("test-targets").Value.String() != "0" {
+		cfg.Server.TestTargets = *testTargets
+	}
 
 	// Ensure required configuration is present
-	if cfg.TCP.RemoteIP == "" {
-		return nil, errors.New("TCP IP address is required (-tcp-ip or config file)")
-	}
-	if len(cfg.TCP.Registers) == 0 {
-		return nil, errors.New("TCP registers list is required (-tcp-registers or config file)")
-	}
-	if len(cfg.Server.Targets) == 0 {
-		return nil, errors.New("target registers list is required (-targets or config file)")
-	}
-	if cfg.RTU.Port == "" {
-		return nil, errors.New("RTU serial port is required (-rtu-port or config file)")
+	// In test mode, TCP and targets configuration is optional
+	if cfg.Server.TestTargets > 0 {
+		if cfg.RTU.Port == "" {
+			return nil, errors.New("RTU serial port is required (-rtu-port or config file)")
+		}
+		// Test mode requires no TCP configuration
+	} else {
+		if cfg.TCP.RemoteIP == "" {
+			return nil, errors.New("TCP IP address is required (-tcp-ip or config file)")
+		}
+		if len(cfg.TCP.Registers) == 0 {
+			return nil, errors.New("TCP registers list is required (-tcp-registers or config file)")
+		}
+		if len(cfg.Server.Targets) == 0 {
+			return nil, errors.New("target registers list is required (-targets or config file)")
+		}
+		if cfg.RTU.Port == "" {
+			return nil, errors.New("RTU serial port is required (-rtu-port or config file)")
+		}
 	}
 
-	// TCP and target register lists must have same length for 1:1 mapping
-	if len(cfg.TCP.Registers) != len(cfg.Server.Targets) {
+	// TCP and target register lists must have same length for 1:1 mapping (skip in test mode)
+	if cfg.Server.TestTargets == 0 && len(cfg.TCP.Registers) != len(cfg.Server.Targets) {
 		return nil, fmt.Errorf("number of TCP registers (%d) must match number of targets (%d)", len(cfg.TCP.Registers), len(cfg.Server.Targets))
 	}
 
